@@ -6,8 +6,16 @@ version '0.1.0'
 // by AGP when Flutter assembles the plugin AAR ("Direct local .aar file
 // dependencies are not supported when building an AAR"); a Maven dependency
 // is the supported pattern and merges correctly into the final app.
-repositories {
-    maven { url = uri("$projectDir/repo") }
+// The repo must be visible to EVERY project of the app build: :app resolves
+// this plugin's transitive lorie dependency with the APP's repositories, so
+// a project-local `repositories {}` block is not enough (CI 2026-12-04:
+// "Could not find com.kiri.fletx11:lorie:0.1.0" for :app). Capture the
+// plugin's own dir BEFORE allprojects rebinds the script context.
+def lorieRepo = uri("$projectDir/repo")
+rootProject.allprojects {
+    repositories {
+        maven { url = lorieRepo }
+    }
 }
 
 apply plugin: 'com.android.library'
