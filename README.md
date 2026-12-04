@@ -33,8 +33,12 @@ integration lives in
   Flet pin must match the `flet-cli` version used to build).
 - Android 7.0+ (`minSdk 24`), `arm64-v8a` and/or `x86_64`.
 - The app must keep **legacy native-library packaging**
-  (`[tool.flet.android].legacy_packaging = true`) so `libXlorie.so` is
-  extracted to `nativeLibraryDir`, where the `app_process` server loads it.
+  (`[tool.flet.android].legacy_packaging = true`, already set in the example)
+  so `libXlorie.so` is extracted to `nativeLibraryDir`, where the `app_process`
+  server loads it — this also compresses the `.so` files and shrinks the APK
+  significantly versus modern packaging. Keep `target_arch` within the AAR's
+  shipped ABIs (`arm64-v8a`, `x86_64`): an ABI without `libXlorie.so` in the
+  AAR produces an APK with no X server.
 
 ## Install
 

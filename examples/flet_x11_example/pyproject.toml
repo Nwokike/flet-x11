@@ -23,6 +23,18 @@ build_number = 1
 [tool.flet.app]
 path = "src"
 
+[tool.flet.android]
+# Legacy native-library packaging (house rule):
+# - the .so files are COMPRESSED, so the APK is much smaller than the
+#   uncompressed modern packaging;
+# - Android EXTRACTS them to nativeLibraryDir on install, which the
+#   app_process server REQUIRES — it System.load()s libXlorie.so by
+#   absolute path (with modern packaging the file is never on disk).
+# The ABIs match the AAR's jniLibs exactly (arm64-v8a + x86_64): an
+# armeabi-v7a APK would have no X server inside it at all.
+legacy_packaging = true
+target_arch = ["arm64-v8a", "x86_64"]
+
 [dependency-groups]
 dev = [
     "flet-cli==1.1.2",
