@@ -1,18 +1,13 @@
 group 'dev.kiri.flet_x11'
 version '0.1.0'
 
-buildscript {
-    repositories {
-        google()
-        mavenCentral()
-    }
-}
-
-rootProject.allprojects {
-    repositories {
-        google()
-        mavenCentral()
-    }
+// The Termux:X11 AAR ships inside this wheel in a Maven-layout repository
+// (repo/com/kiri/fletx11/lorie/...). A raw `files(...)` dependency is rejected
+// by AGP when Flutter assembles the plugin AAR ("Direct local .aar file
+// dependencies are not supported when building an AAR"); a Maven dependency
+// is the supported pattern and merges correctly into the final app.
+repositories {
+    maven { url = uri("$projectDir/repo") }
 }
 
 apply plugin: 'com.android.library'
@@ -33,10 +28,7 @@ android {
 }
 
 dependencies {
-    // Built by the extension's GitHub Actions AAR job and copied here before
-    // the wheel is assembled. Its manifest declares the :x11 activities and
-    // receivers; its resources and libXlorie.so merge into the app.
-    implementation files("libs/lorie.aar")
+    implementation "com.kiri.fletx11:lorie:0.1.0"
 
     implementation "androidx.appcompat:appcompat:1.7.0"
     implementation "androidx.preference:preference:1.2.1"

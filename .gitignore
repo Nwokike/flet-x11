@@ -10,7 +10,7 @@ dist/
 build/
 *.aar
 !src/flutter/flet_x11/android/libs/.gitkeep
-src/flutter/flet_x11/android/libs/lorie.aar
+src/flutter/flet_x11/android/repo/**/lorie-*.aar
 .gradle/
 local.properties
 *.iml

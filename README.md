@@ -131,7 +131,9 @@ All builds run in GitHub Actions; nothing is built locally.
 - The Flutter package (`src/flutter/flet_x11`) is a packaging-only plugin: a
   no-op `FletX11Plugin` makes Flutter include its Gradle module, merge the AAR's
   manifest/resources/jniLibs, and register the extension. The AAR itself is
-  copied into `android/libs/lorie.aar` by the build workflow before `uv build`.
+  placed into `android/repo/…/lorie-0.1.0.aar` (a Maven-layout repo, because AGP rejects raw
+local AAR file dependencies when building the plugin AAR) by the build workflow
+before `uv build`.
 - `examples/flet_x11_example` is an Android smoke test: start the server, wait
   for the socket, open the Activity, stop. CI builds a split-per-ABI APK and
   attaches it to the release.

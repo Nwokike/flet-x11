@@ -136,6 +136,23 @@ jobs:
           path: aar/lorie/build/outputs/aar/lorie-release.aar
           if-no-files-found: error
 
+      - name: Put the AAR into the plugin's Maven repo
+        run: |
+          set -euo pipefail
+          dest="src/flutter/flet_x11/android/repo/com/kiri/fletx11/lorie/0.1.0"
+          mkdir -p "$dest"
+          cp aar/lorie/build/outputs/aar/lorie-release.aar "$dest/lorie-0.1.0.aar"
+          cat > "$dest/lorie-0.1.0.pom" <<'POM'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <project xmlns="http://maven.apache.org/POM/4.0.0">
+            <modelVersion>4.0.0</modelVersion>
+            <groupId>com.kiri.fletx11</groupId>
+            <artifactId>lorie</artifactId>
+            <version>0.1.0</version>
+            <packaging>aar</packaging>
+          </project>
+          POM
+
   build-apk-split:
     needs: [prepare-release, build-aar]
     runs-on: ubuntu-latest
@@ -152,9 +169,23 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: lorie-aar
-          path: src/flutter/flet_x11/android/libs/
-      - name: Rename the AAR
-        run: mv src/flutter/flet_x11/android/libs/lorie-release.aar src/flutter/flet_x11/android/libs/lorie.aar
+          path: /tmp/lorie-aar
+      - name: Put the AAR into the plugin's Maven repo
+        run: |
+          set -euo pipefail
+          dest="src/flutter/flet_x11/android/repo/com/kiri/fletx11/lorie/0.1.0"
+          mkdir -p "$dest"
+          cp /tmp/lorie-aar/lorie-release.aar "$dest/lorie-0.1.0.aar"
+          cat > "$dest/lorie-0.1.0.pom" <<'POM'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <project xmlns="http://maven.apache.org/POM/4.0.0">
+            <modelVersion>4.0.0</modelVersion>
+            <groupId>com.kiri.fletx11</groupId>
+            <artifactId>lorie</artifactId>
+            <version>0.1.0</version>
+            <packaging>aar</packaging>
+          </project>
+          POM
       - name: Pre-compile extension wheel (with the AAR inside)
         run: uv build --wheel --out-dir wheels/ .
       - name: Verify the wheel contents
@@ -168,7 +199,7 @@ jobs:
               "flet_x11/data/xkb/rules/evdev",
               "flet_x11/data/fonts/misc/fonts.dir",
               "flet_x11/data/fonts/ttf/DejaVuSans.ttf",
-              "flutter/flet_x11/android/libs/lorie.aar",
+              "flutter/flet_x11/android/repo/com/kiri/fletx11/lorie/0.1.0/lorie-0.1.0.aar",
           ):
               assert needle in names, f"{needle} missing from the wheel"
           print(f"wheel OK: {len(names)} files")

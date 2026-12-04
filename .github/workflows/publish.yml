@@ -59,10 +59,22 @@ jobs:
       - name: Assemble lorie.aar
         working-directory: aar
         run: gradle :lorie:assembleRelease --no-daemon
-      - name: Put the AAR in the Flutter package
+      - name: Put the AAR into the plugin's Maven repo
         run: |
-          mkdir -p src/flutter/flet_x11/android/libs
-          cp aar/lorie/build/outputs/aar/lorie-release.aar src/flutter/flet_x11/android/libs/lorie.aar
+          set -euo pipefail
+          dest="src/flutter/flet_x11/android/repo/com/kiri/fletx11/lorie/0.1.0"
+          mkdir -p "$dest"
+          cp aar/lorie/build/outputs/aar/lorie-release.aar "$dest/lorie-0.1.0.aar"
+          cat > "$dest/lorie-0.1.0.pom" <<'POM'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <project xmlns="http://maven.apache.org/POM/4.0.0">
+            <modelVersion>4.0.0</modelVersion>
+            <groupId>com.kiri.fletx11</groupId>
+            <artifactId>lorie</artifactId>
+            <version>0.1.0</version>
+            <packaging>aar</packaging>
+          </project>
+          POM
       - name: Build wheel
         run: uv build --wheel --out-dir wheels/ .
       - name: Verify the wheel contents
@@ -76,7 +88,7 @@ jobs:
               "flet_x11/data/xkb/rules/evdev",
               "flet_x11/data/fonts/misc/fonts.dir",
               "flet_x11/data/fonts/ttf/DejaVuSans.ttf",
-              "flutter/flet_x11/android/libs/lorie.aar",
+              "flutter/flet_x11/android/repo/com/kiri/fletx11/lorie/0.1.0/lorie-0.1.0.aar",
           ):
               assert needle in names, f"{needle} missing from the wheel"
           print(f"wheel OK: {len(names)} files")
