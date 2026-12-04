@@ -4,9 +4,6 @@ pluginManagement {
         mavenCentral()
         gradlePluginPortal()
     }
-    plugins {
-        id "com.android.library" version "8.13.2" apply false
-    }
 }
 
 rootProject.name = "flet-x11-aar"
