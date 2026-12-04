@@ -174,14 +174,16 @@ jobs:
           print(f"wheel OK: {len(names)} files")
           PY
       - name: Build APK (split per ABI)
-        # --no-sources: the example's editable path source would resolve
-        # flet-x11 from the checkout; the APK must be built FROM THE WHEEL so
-        # the AAR/data it ships are exactly what PyPI/release consumers get.
+        # The example's uv env resolves flet-x11 from the editable path source
+        # (like every house extension repo); the APK itself is assembled by
+        # flet build's pip step, which installs from PIP_FIND_LINKS — i.e. the
+        # built WHEEL, so the AAR/data in the APK are exactly what the release
+        # wheel ships.
         working-directory: examples/flet_x11_example
         env:
           PIP_FIND_LINKS: ${{ github.workspace }}/wheels
         run: |
-          uv run --no-sources flet build apk --python-version 3.14 --yes \
+          uv run flet build apk --python-version 3.14 --yes \
             --project fletx11example \
             --product "Flet X11 Example" \
             --org ng.kiri \
