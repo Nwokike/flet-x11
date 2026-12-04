@@ -1,0 +1,81 @@
+name: Publish to PyPI
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+env:
+  PYTHONUTF8: "1"
+  UV_PYTHON: "3.14"
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment: release
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.0.1
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: android-actions/setup-android@v3
+      - uses: gradle/actions/setup-gradle@v5
+        with:
+          gradle-version: "9.3.1"
+      - name: Version sync
+        run: python .github/scripts/sync_versions.py --check
+      - name: Install + tests
+        run: |
+          uv pip install --system -e .
+          uv pip install --system pytest "ruff==0.17.1"
+          ruff check src tests scripts examples
+          ruff format --check src tests scripts examples
+          pytest -q
+      - name: Vendored tree matches the pinned upstream commit
+        run: |
+          read -r COMMIT _ < <(python - <<'PY'
+          import json; print(json.load(open("vendor/UPSTREAM.json"))["commit"])
+          PY
+          )
+          git clone --depth 1 https://github.com/termux/termux-x11.git /tmp/termux-x11
+          git -C /tmp/termux-x11 fetch --depth 1 origin "$COMMIT"
+          git -C /tmp/termux-x11 checkout FETCH_HEAD
+          python scripts/sync_termux_x11.py --check --upstream /tmp/termux-x11
+      - name: Assemble lorie.aar
+        working-directory: aar
+        run: gradle :lorie:assembleRelease --no-daemon
+      - name: Put the AAR in the Flutter package
+        run: |
+          mkdir -p src/flutter/flet_x11/android/libs
+          cp aar/lorie/build/outputs/aar/lorie-release.aar src/flutter/flet_x11/android/libs/lorie.aar
+      - name: Build wheel
+        run: uv build --wheel --out-dir wheels/ .
+      - name: Verify the wheel contents
+        run: |
+          set -euo pipefail
+          wheel="$(ls wheels/*.whl | head -1)"
+          python - "$wheel" <<'PY'
+          import sys, zipfile
+          names = zipfile.ZipFile(sys.argv[1]).namelist()
+          for needle in (
+              "flet_x11/data/xkb/rules/evdev",
+              "flet_x11/data/fonts/misc/fonts.dir",
+              "flet_x11/data/fonts/ttf/DejaVuSans.ttf",
+              "flutter/flet_x11/android/libs/lorie.aar",
+          ):
+              assert needle in names, f"{needle} missing from the wheel"
+          print(f"wheel OK: {len(names)} files")
+          PY
+      - name: Publish to PyPI
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: wheels/

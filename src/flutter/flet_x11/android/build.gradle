@@ -1,0 +1,44 @@
+group 'dev.kiri.flet_x11'
+version '0.1.0'
+
+buildscript {
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+
+rootProject.allprojects {
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+
+apply plugin: 'com.android.library'
+
+android {
+    namespace 'dev.kiri.flet_x11'
+    compileSdk 36
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    defaultConfig {
+        minSdkVersion 24
+        consumerProguardFiles 'proguard-rules.pro'
+    }
+}
+
+dependencies {
+    // Built by the extension's GitHub Actions AAR job and copied here before
+    // the wheel is assembled. Its manifest declares the :x11 activities and
+    // receivers; its resources and libXlorie.so merge into the app.
+    implementation files("libs/lorie.aar")
+
+    implementation "androidx.appcompat:appcompat:1.7.0"
+    implementation "androidx.preference:preference:1.2.1"
+    implementation "androidx.viewpager:viewpager:1.0.0"
+}

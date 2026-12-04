@@ -1,0 +1,63 @@
+name: Quality
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: quality-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.0.1
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - name: Install
+        run: |
+          uv pip install --system -e .
+          uv pip install --system pytest "ruff==0.17.1"
+      - name: Ruff
+        run: |
+          ruff check src tests scripts examples
+          ruff format --check src tests scripts examples
+      - name: Version sync
+        run: python .github/scripts/sync_versions.py --check
+      - name: Vendored Termux:X11 tree
+        run: python scripts/sync_termux_x11.py --check
+      - name: Vendored tree matches the pinned upstream commit
+        run: |
+          read -r COMMIT _ < <(python - <<'PY'
+          import json; print(json.load(open("vendor/UPSTREAM.json"))["commit"])
+          PY
+          )
+          git clone --depth 1 https://github.com/termux/termux-x11.git /tmp/termux-x11
+          git -C /tmp/termux-x11 fetch --depth 1 origin "$COMMIT"
+          git -C /tmp/termux-x11 checkout FETCH_HEAD
+          python scripts/sync_termux_x11.py --check --upstream /tmp/termux-x11
+      - name: Tests
+        run: pytest -q
+
+  dart:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.47.9"
+          channel: stable
+          cache: true
+      - name: Analyze and test
+        working-directory: src/flutter/flet_x11
+        run: |
+          flutter pub get
+          dart analyze
+          flutter test

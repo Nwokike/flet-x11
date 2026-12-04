@@ -1,0 +1,71 @@
+[project]
+name = "flet-x11"
+version = "0.1.0"
+description = "Embedded Termux:X11 (Xlorie) native display for Flet Android apps."
+readme = "README.md"
+authors = [
+    { name = "Onyeka Nwokike", email = "nwokikeonyeka@gmail.com" }
+]
+license = { text = "GPL-3.0-only" }
+requires-python = ">=3.10"
+keywords = ["flet", "x11", "android", "termux-x11", "xlorie", "display", "gui"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "License :: OSI Approved :: GNU General Public License v3 (GPLv3)",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Software Development :: Libraries :: Python Modules",
+    "Intended Audience :: Developers",
+]
+dependencies = [
+    "flet",
+]
+
+[project.urls]
+Homepage = "https://github.com/Nwokike/flet-x11"
+Repository = "https://github.com/Nwokike/flet-x11"
+Issues = "https://github.com/Nwokike/flet-x11/issues"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["flet_x11*", "flutter*"]
+
+[tool.setuptools.package-data]
+# The staged xkb/fonts trees are DATA, not a package: without this entry
+# setuptools drops them and the X server cannot start from a wheel install.
+"flet_x11" = ["data/**/*"]
+"flutter.flet_x11" = ["**/*"]
+
+[tool.setuptools]
+license-files = ["LICENSE", "vendor/TERMUX-X11-LICENSE", "vendor/licenses/**"]
+
+[build-system]
+requires = ["setuptools"]
+build-backend = "setuptools.build_meta"
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0",
+    "ruff==0.17.1",
+]
+
+[tool.ruff]
+required-version = "==0.17.1"
+target-version = "py310"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "W", "I", "UP", "B", "SIM", "RUF"]
+ignore = [
+    # flet-core style parity: Optional[...]/Union[...] remain readable.
+    "UP045",
+    "UP007",
+]
+
+[tool.pytest.ini_options]
+addopts = "-ra -q"
+testpaths = ["tests"]
+pythonpath = ["src"]

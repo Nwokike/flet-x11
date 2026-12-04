@@ -1,0 +1,9 @@
+-keep class com.termux.x11.** { *; }
+-keep class dev.kiri.flet_x11.** { *; }
+-dontwarn android.app.ActivityThread
+-dontwarn android.app.ContextImpl
+-dontwarn android.app.IActivityManager
+-dontwarn android.content.IIntentReceiver
+-dontwarn android.content.IIntentReceiver$Stub
+-dontwarn android.content.IIntentSender
+-dontwarn android.content.pm.IPackageManager

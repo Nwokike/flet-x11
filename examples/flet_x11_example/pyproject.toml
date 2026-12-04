@@ -1,0 +1,29 @@
+[project]
+name = "flet-x11-example"
+version = "0.1.0"
+description = "Example app for flet-x11: starts the embedded Xlorie server and opens the native display."
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "flet==1.1.2",
+    "flet-x11",
+]
+
+# Local development resolves the checkout in place. CI builds do NOT use this:
+# the workflow pre-builds the wheel and lets `flet build` resolve it via
+# PIP_FIND_LINKS=wheels/ (the house example pattern).
+[tool.uv.sources]
+flet-x11 = { path = "../..", editable = true }
+
+[tool.flet]
+org = "ng.kiri"
+product = "Flet X11 Example"
+build_number = 1
+
+[tool.flet.app]
+path = "src"
+
+[dependency-groups]
+dev = [
+    "flet-cli==1.1.2",
+]

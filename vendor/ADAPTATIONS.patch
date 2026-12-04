@@ -1,0 +1,389 @@
+--- a/AndroidManifest.xml
++++ b/AndroidManifest.xml
+@@ -1,20 +1,29 @@
+ <?xml version="1.0" encoding="utf-8"?>
++<!--
++  Embedded Termux:X11 (Xlorie) library manifest.
++
++  Adapted from upstream termux/termux-x11 for use inside another Android app:
++  - the host Application class is left untouched (LorieApp is a ContextWrapper),
++  - the display activities and receivers run in a private ":x11" process,
++  - the display is not a launcher entry and is private to the host app,
++  - the accessibility service / WRITE_SECURE_SETTINGS / Termux package query
++    are not shipped (they are not needed for an embedded display).
++-->
+ <manifest xmlns:android="http://schemas.android.com/apk/res/android"
+     xmlns:tools="http://schemas.android.com/tools"
+     android:installLocation="internalOnly">
+ 
+     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+     <uses-permission android:name="android.permission.INTERNET" />
+-    <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" tools:ignore="ProtectedPermissions" />
+-    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
++    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+ 
+     <application
+-        android:name=".LorieApp"
+         android:allowBackup="false"
+         tools:ignore="DataExtractionRules,GoogleAppIndexingWarning">
+         <activity
+-            android:name=".MainActivity"
+-            android:taskAffinity=".MainActivity"
++            android:process=":x11"
++            android:name="com.termux.x11.MainActivity"
++            android:taskAffinity="${applicationId}.x11.MainActivity"
+             android:icon="@mipmap/lorie_ic_launcher"
+             android:roundIcon="@mipmap/lorie_ic_launcher_round"
+             android:label="@string/lorie_app_name"
+@@ -24,19 +33,14 @@
+             android:configChanges="fontScale|orientation|screenSize|keyboard|keyboardHidden|layoutDirection|locale|mcc|mnc|navigation|screenLayout|touchscreen|uiMode|smallestScreenSize|density"
+             android:resizeableActivity="true"
+             android:windowSoftInputMode="stateHidden|adjustNothing"
+-            android:exported="true">
+-            <intent-filter>
+-                <action android:name="android.intent.action.MAIN" />
+-                <category android:name="android.intent.category.LAUNCHER" />
+-            </intent-filter>
+-            <intent-filter>
+-                <category android:name="android.intent.category.SECONDARY_HOME" />
+-            </intent-filter>
+-            <meta-data android:name="android.app.shortcuts" android:resource="@xml/lorie_shortcuts" />
+-        </activity>
++            android:exported="false" />
+         <activity
+-            android:name=".MainActivity$MainActivityTagged"
++            android:process=":x11"
++            android:name="com.termux.x11.MainActivity$MainActivityTagged"
+             android:taskAffinity=""
++            android:icon="@mipmap/lorie_ic_launcher"
++            android:roundIcon="@mipmap/lorie_ic_launcher_round"
++            android:label="@string/lorie_app_name"
+             android:theme="@style/LorieAppTheme"
+             android:documentLaunchMode="intoExisting"
+             android:supportsPictureInPicture="true"
+@@ -46,40 +50,39 @@
+             android:windowSoftInputMode="stateHidden|adjustNothing"
+             android:exported="false" />
+         <activity
++            android:process=":x11"
+             android:theme="@style/Theme.AppCompat.DayNight"
+             android:excludeFromRecents="true"
+-            android:name=".LoriePreferences"
+-            android:taskAffinity=".LoriePreferences"
++            android:name="com.termux.x11.LoriePreferences"
++            android:label="@string/lorie_app_name"
++            android:taskAffinity="${applicationId}.x11.LoriePreferences"
+             android:supportsPictureInPicture="false"
+             android:resizeableActivity="true"
+             android:exported="true">
+             <intent-filter>
+                 <action android:name="android.intent.action.APPLICATION_PREFERENCES" />
+                 <action android:name="android.intent.action.MAIN" />
++                <category android:name="android.intent.category.DEFAULT" />
+             </intent-filter>
+         </activity>
+-	    <meta-data android:name="android.allow_multiple_resumed_activities" android:value="true" />
+ 
+-        <service android:name=".utils.KeyInterceptor"
+-            android:exported="true"
+-            android:label="Termux:X11 KeyInterceptor"
+-            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+-            <intent-filter>
+-                <action android:name="android.accessibilityservice.AccessibilityService" />
+-            </intent-filter>
++        <meta-data android:name="android.allow_multiple_resumed_activities" android:value="true" />
+ 
+-            <meta-data
+-                android:name="android.accessibilityservice"
+-                android:resource="@xml/accessibility_service_config" />
+-        </service>
+-
+-        <receiver android:name=".LoriePreferences$Receiver" android:exported="true" tools:ignore="ExportedReceiver" android:enabled="true">
++        <receiver
++            android:process=":x11"
++            android:name="com.termux.x11.LoriePreferences$Receiver"
++            android:exported="false"
++            android:enabled="true">
+             <intent-filter>
+                 <action android:name="com.termux.x11.CHANGE_PREFERENCE" />
+             </intent-filter>
+         </receiver>
+ 
+-        <receiver android:name=".LorieApp$Receiver" android:exported="true" tools:ignore="ExportedReceiver" android:enabled="true">
++        <receiver
++            android:process=":x11"
++            android:name="com.termux.x11.LorieApp$Receiver"
++            android:exported="false"
++            android:enabled="true">
+             <intent-filter>
+                 <action android:name="com.termux.x11.CmdEntryPoint.ACTION_START" />
+                 <action android:name="com.termux.x11.ACTION_STOP" />
+@@ -88,7 +91,4 @@
+             </intent-filter>
+         </receiver>
+     </application>
+-    <queries>
+-        <package android:name="com.termux" />
+-    </queries>
+ </manifest>
+--- a/java/com/termux/x11/CmdEntryPoint.java
++++ b/java/com/termux/x11/CmdEntryPoint.java
+@@ -34,6 +34,7 @@
+     public static final String EXTRA_DOCUMENT_TAG = "document_tag";
+     static final Handler handler;
+     public static Context ctx;
++    private static String hostPackage = "";
+     private final Intent intent = createIntent();
+     private boolean broadcastPending;
+ 
+@@ -44,6 +45,10 @@
+      */
+     public static void main(String[] args) {
+         initEntryPoint();
++        if (hostPackage.isEmpty()) {
++            System.err.println("TERMUX_X11_HOST_PACKAGE is not set; cannot address the host app.");
++            System.exit(2);
++        }
+         android.util.Log.i("CmdEntryPoint", "commit " + BuildConfig.COMMIT);
+         handler.post(() -> new CmdEntryPoint(args));
+         Looper.loop();
+@@ -69,7 +74,7 @@
+ 
+         Intent intent = new Intent(ACTION_START);
+         intent.putExtra(null, bundle);
+-        intent.setPackage(BuildConfig.APPLICATION_ID);
++        intent.setPackage(hostPackage);
+ 
+         if (getuid() == 0 || getuid() == 2000)
+             intent.setFlags(0x00400000 /* FLAG_RECEIVER_FROM_SHELL */);
+@@ -198,10 +203,20 @@
+     private static void initEntryPoint() {
+         ctx = createContext();
+ 
++        // The host app's package, supplied by the launcher. CmdEntryPoint runs in
++        // an app_process whose Context is the system context ("android"), so the
++        // package cannot be discovered from it. This keeps the AAR host-agnostic.
++        String host = System.getenv("TERMUX_X11_HOST_PACKAGE");
++        if (host != null && !host.trim().isEmpty())
++            hostPackage = host.trim();
++
++        String nativeDir = System.getenv("TERMUX_X11_NATIVE_LIBRARY_DIR");
+         String path = "lib/" + (android.os.Process.is64Bit() ? Build.SUPPORTED_64_BIT_ABIS[0] : Build.SUPPORTED_32_BIT_ABIS[0]) + "/libXlorie.so";
+         ClassLoader loader = CmdEntryPoint.class.getClassLoader();
+         URL res = loader != null ? loader.getResource(path) : null;
+-        String libPath = res != null ? res.getFile().replace("file:", "") : null;
++        String libPath = nativeDir != null && !nativeDir.trim().isEmpty()
++                ? nativeDir.trim() + "/libXlorie.so"
++                : res != null ? res.getFile().replace("file:", "") : null;
+         if (libPath != null) {
+             try {
+                 System.load(libPath);
+--- a/java/com/termux/x11/LorieApp.java
++++ b/java/com/termux/x11/LorieApp.java
+@@ -5,7 +5,7 @@
+ import static com.termux.x11.LoriePreferences.ACTION_PREFERENCES_CHANGED;
+ 
+ import android.annotation.SuppressLint;
+-import android.app.Application;
++import android.content.ContextWrapper;
+ import android.app.Notification;
+ import android.app.NotificationChannel;
+ import android.app.NotificationManager;
+@@ -13,7 +13,6 @@
+ import android.content.Context;
+ import android.content.Intent;
+ import android.content.SharedPreferences;
+-import android.content.pm.PackageManager;
+ import android.os.Bundle;
+ import android.os.Build.VERSION_CODES;
+ import android.os.IBinder;
+@@ -32,7 +31,21 @@
+ import java.util.HashMap;
+ import java.util.Map;
+ 
+-public class LorieApp extends Application {
++public class LorieApp extends ContextWrapper {
++    private static LorieApp instance;
++
++    /** The X11 state for this process, created lazily so the host Application
++     * class is never replaced (the display runs in its own :x11 process). */
++    public static synchronized LorieApp get(Context context) {
++        if (instance == null) {
++            instance = new LorieApp(context.getApplicationContext());
++            instance.onCreate();
++        }
++        return instance;
++    }
++
++    private LorieApp(Context context) { super(context); }
++
+     public static final int NOTIFICATION_ID = 7892;
+ 
+     public final Prefs builtInPrefs = new Prefs();
+@@ -47,20 +60,11 @@
+             activity.onPreferencesChanged(key);
+     };
+ 
+-    @Override
+     @SuppressLint("ObsoleteSdkInt")
+-    public void onCreate() {
+-        super.onCreate();
+-
+-        // A platform-supplied Context can identify as the host app's package in sharedUid builds.
++    private void onCreate() {
++        // In the embedded :x11 process the package name is the host app's, so
++        // its default SharedPreferences are the right store.
+         Context prefsCtx = this;
+-        if (!BuildConfig.APPLICATION_ID.equals(getPackageName())) {
+-            try {
+-                prefsCtx = createPackageContext(BuildConfig.APPLICATION_ID, 0);
+-            } catch (PackageManager.NameNotFoundException e) {
+-                throw new RuntimeException(e);
+-            }
+-        }
+ 
+         builtInPrefs.attach(prefsCtx, PreferenceManager.getDefaultSharedPreferences(prefsCtx));
+         secondaryPrefs.attach(prefsCtx, prefsCtx.getSharedPreferences("secondary", Context.MODE_PRIVATE));
+@@ -82,7 +86,7 @@
+ 
+         // The parts of the notification that don't depend on preferences, built once and reused as a template.
+         baseNotification = new NotificationCompat.Builder(this, channelId)
+-                .setContentTitle("Termux:X11")
++                .setContentTitle(getString(R.string.lorie_app_name))
+                 .setSmallIcon(R.drawable.ic_x11_icon)
+                 .setContentText(getResources().getText(R.string.lorie_notification_content_text))
+                 .setOngoing(true)
+@@ -157,7 +161,7 @@
+                         binder.linkToDeath(() -> {
+                             IBinder deadBinder = binderRef.get();
+                             if (deadBinder != null)
+-                                onConnectionDied(tag, deadBinder);
++                                MainActivity.handler.post(() -> onConnectionDied(tag, deadBinder));
+                         }, 0);
+                     }
+                 } catch (RemoteException ignored) {}
+@@ -206,7 +210,7 @@
+     public static class Receiver extends BroadcastReceiver {
+         @Override
+         public void onReceive(Context context, Intent intent) {
+-            ((LorieApp) context.getApplicationContext()).onBroadcastReceive(intent);
++            LorieApp.get(context).onBroadcastReceive(intent);
+         }
+     }
+ }
+--- a/java/com/termux/x11/LoriePreferences.java
++++ b/java/com/termux/x11/LoriePreferences.java
+@@ -125,7 +125,7 @@
+ 
+     @Override
+     protected void onCreate(Bundle savedInstanceState) {
+-        prefs = ((LorieApp) getApplication()).getPrefs(this);
++        prefs = LorieApp.get(this).getPrefs(this);
+         super.onCreate(savedInstanceState);
+         getSupportFragmentManager().beginTransaction().replace(android.R.id.content, new LoriePreferenceFragment(null)).commit();
+ 
+@@ -583,7 +583,7 @@
+             try {
+                 if (intent != null && intent.getExtras() != null) {
+                     MainActivity activity = MainActivity.getFocusedOrAnyInstance();
+-                    Prefs p = ((LorieApp) context.getApplicationContext()).getPrefs(activity != null ? activity : context);
++                    Prefs p = LorieApp.get(context).getPrefs(activity != null ? activity : context);
+                     if (intent.getStringExtra("list") != null) {
+                         String result = "";
+                         for (PrefsProto.Preference pref : p.keys.values()) {
+@@ -639,7 +639,7 @@
+                                     sendResponse(remote, 1, 1, "Permission denied.\n" +
+                                             "Android requires WRITE_SECURE_SETTINGS permission to change `enableAccessibilityServiceAutomatically` setting.\n" +
+                                             "Please, launch this command using ADB:\n" +
+-                                            "adb shell pm grant com.termux.x11 android.permission.WRITE_SECURE_SETTINGS");
++                                            String.format("adb shell pm grant %s android.permission.WRITE_SECURE_SETTINGS", context.getPackageName()));
+                                     return;
+                                 }
+ 
+@@ -652,7 +652,7 @@
+                             }
+                             case "storeSecondaryDisplayPreferencesSeparately": {
+                                 // Always canonical, regardless of which display targetCtx resolved to.
+-                                ((LorieApp) context.getApplicationContext()).builtInPrefs.preferences.edit()
++                                LorieApp.get(context).builtInPrefs.preferences.edit()
+                                         .putBoolean(key, "true".contentEquals(newValue)).commit();
+                                 break;
+                             }
+@@ -746,7 +746,9 @@
+ 
+             in.detachFd();
+             bundle.putBinder(null, iface);
+-            i.setPackage(BuildConfig.APPLICATION_ID);
++            String hostPackage = System.getenv("TERMUX_X11_HOST_PACKAGE");
++            if (hostPackage != null && !hostPackage.trim().isEmpty())
++                i.setPackage(hostPackage.trim());
+             i.putExtra(null, bundle);
+             if (getuid() == 0 || getuid() == 2000)
+                 i.setFlags(0x00400000 /* FLAG_RECEIVER_FROM_SHELL */);
+@@ -832,14 +834,14 @@
+             public boolean get() {
+                 checkAttached();
+                 if (isSharedAcrossDisplays(key))
+-                    return ((LorieApp) ctx.getApplicationContext()).builtInPrefs.preferences.getBoolean(key, (boolean) defValue);
++                    return LorieApp.get(ctx).builtInPrefs.preferences.getBoolean(key, (boolean) defValue);
+                 return preferences.getBoolean(key, (boolean) defValue);
+             }
+ 
+             public void put(boolean v) {
+                 checkAttached();
+                 if (isSharedAcrossDisplays(key))
+-                    ((LorieApp) ctx.getApplicationContext()).builtInPrefs.preferences.edit().putBoolean(key, v).commit();
++                    LorieApp.get(ctx).builtInPrefs.preferences.edit().putBoolean(key, v).commit();
+                 preferences.edit().putBoolean(key, v).commit();
+             }
+         }
+@@ -949,14 +951,14 @@
+         @Override public void putBoolean(String k, boolean v) {
+             checkAttached();
+             if (isSharedAcrossDisplays(k))
+-                ((LorieApp) ctx.getApplicationContext()).builtInPrefs.preferences.edit().putBoolean(k, v).commit();
++                LorieApp.get(ctx).builtInPrefs.preferences.edit().putBoolean(k, v).commit();
+             else
+                 preferences.edit().putBoolean(k, v).commit();
+         }
+         @Override public boolean getBoolean(String k, boolean d) {
+             checkAttached();
+             if (isSharedAcrossDisplays(k))
+-                return ((LorieApp) ctx.getApplicationContext()).builtInPrefs.preferences.getBoolean(k, d);
++                return LorieApp.get(ctx).builtInPrefs.preferences.getBoolean(k, d);
+             return preferences.getBoolean(k, d);
+         }
+         @Override public void putString(String k, @Nullable String v) { get().edit().putString(k, v).commit(); }
+--- a/java/com/termux/x11/MainActivity.java
++++ b/java/com/termux/x11/MainActivity.java
+@@ -301,7 +301,7 @@
+     protected void onCreate(Bundle savedInstanceState) {
+         super.onCreate(savedInstanceState);
+ 
+-        app = (LorieApp) getApplication();
++        app = LorieApp.get(this);
+ 
+         String parsedTag = relaunchAsTaggedIfNeeded(getIntent(), true);
+         if (parsedTag == null) {
+@@ -426,6 +426,21 @@
+         if (mInputHandler != null)
+             mInputHandler.onDestroy();
+         instances.values().removeIf(ref -> ref.get() == this);
++        // Tell the host app (which owns the X server and the guest process)
++        // that this window was closed by the user, so it can stop the session.
++        // Only a real finish counts: configuration changes recreate the activity.
++        if (isFinishing()) {
++            try {
++                java.io.File dir = new java.io.File(getFilesDir(), "x11-closed");
++                if (!dir.isDirectory() && !dir.mkdirs())
++                    throw new java.io.IOException("could not create " + dir);
++                String safe = tag == null ? "" : tag.replaceAll("[^A-Za-z0-9._-]", "_");
++                //noinspection ResultOfMethodCallIgnored
++                new java.io.File(dir, safe).createNewFile();
++            } catch (Exception e) {
++                Log.w("MainActivity", "could not write the closed marker", e);
++            }
++        }
+         super.onDestroy();
+     }
+ 

@@ -1,0 +1,59 @@
+name: Compatibility
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: compat-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        flet: ["1.1.2", "latest"]
+        python-version: ["3.12", "3.13", "3.14"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install
+        run: |
+          if [ "${{ matrix.flet }}" = "latest" ]; then
+            uv pip install --system flet
+          else
+            uv pip install --system "flet==${{ matrix.flet }}"
+          fi
+          uv pip install --system -e .
+          uv pip install --system pytest "ruff==0.17.1"
+      - name: Ruff
+        run: |
+          ruff check src tests scripts examples
+          ruff format --check src tests scripts examples
+      - name: Tests
+        run: pytest -q
+
+  dart:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.47.9"
+          channel: stable
+          cache: true
+      - name: Analyze and test
+        working-directory: src/flutter/flet_x11
+        run: |
+          flutter pub get
+          dart analyze
+          flutter test
