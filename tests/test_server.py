@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import shlex
 import subprocess
 import time
 
@@ -42,7 +43,7 @@ def test_server_argv_rejects_bad_input() -> None:
         server_argv(100, "t", host="pkg")
 
 
-def test_server_env_sets_termux_prefix_and_app_linker_path(tmp_path) -> None:
+def test_server_env_sets_termux_prefix_and_keeps_platform_linker(tmp_path) -> None:
     native = tmp_path / "native"
     native.mkdir()
     (native / "libxkbcomp.so").write_bytes(b"x")
@@ -70,12 +71,18 @@ def test_server_env_sets_termux_prefix_and_app_linker_path(tmp_path) -> None:
     assert env["TMPDIR"] == "/tmp/rootfs"
     assert env["XDG_RUNTIME_DIR"] == str(app_root / "runtime")
     assert env["XKB_CONFIG_ROOT"] == "/tmp/xkb"
-    assert env["LD_LIBRARY_PATH"] == str(native)
+    # app_process must load Android's platform crypto/sqlite, not the Termux
+    # libcrypto that sits in the APK native dir for QEMU/PulseAudio.
+    assert "LD_LIBRARY_PATH" not in env
     assert "LD_PRELOAD" not in env
     assert env["PATH"] == f"{app_root}/bin:/system/bin:/system/xbin"
     assert (app_root / "bin" / "sh").is_symlink()
-    assert (app_root / "bin" / "xkbcomp").is_symlink()
-    assert (app_root / "bin" / "xkbcomp").resolve() == (native / "libxkbcomp.so").resolve()
+    launcher = app_root / "bin" / "xkbcomp"
+    assert launcher.is_file() and not launcher.is_symlink()
+    assert launcher.stat().st_mode & 0o111
+    text = launcher.read_text(encoding="utf-8")
+    assert f"export LD_LIBRARY_PATH={shlex.quote(str(native))}" in text
+    assert f'exec {shlex.quote(str(native / "libxkbcomp.so"))} "$@"' in text
 
 
 def test_server_env_requires_xkbcomp(tmp_path) -> None:

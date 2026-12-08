@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import contextlib
 import os
+import shlex
 import signal
 import subprocess
 import threading
@@ -65,12 +66,13 @@ def _default_app_root() -> Path:
 def prepare_server_prefix(native_dir: str | Path, app_root: str | Path) -> Path:
     """Give Xlorie the Termux-prefix layout it invokes by absolute path.
 
-    Xorg runs ``<PREFIX>/bin/sh -c "<PREFIX>/bin/xkbcomp ..."``. Android only
-    executes code from the APK native directory, so both names are symlinks:
-    ``sh`` to the platform shell and ``xkbcomp`` to the pinned
-    ``libxkbcomp.so`` that ships next to ``libXlorie.so``. This is the same
-    host contract the official Termux:X11 app gets from its Termux prefix, not
-    a custom X server.
+    Xorg runs ``<PREFIX>/bin/sh -c "<PREFIX>/bin/xkbcomp ..."``. ``sh`` is a
+    symlink to the platform shell. ``xkbcomp`` is a tiny launcher: the X server
+    process itself must keep Android's default linker path, because the APK
+    native directory also contains Termux's libcrypto and loading it for
+    app_process breaks the system libsqlite ("cannot locate symbol
+    OpenSSL_add_all_algorithms"). The launcher exports the native directory
+    only for the xkbcomp child, whose closure lives beside libXlorie.so.
     """
     app_root = Path(app_root)
     native_dir = Path(native_dir)
@@ -83,15 +85,25 @@ def prepare_server_prefix(native_dir: str | Path, app_root: str | Path) -> Path:
     bin_dir = app_root / "bin"
     with _PREFIX_LOCK:
         bin_dir.mkdir(parents=True, exist_ok=True)
-        for name, target in (("sh", Path("/system/bin/sh")), ("xkbcomp", xkbcomp)):
-            link = bin_dir / name
-            if link.is_symlink() and Path(os.readlink(link)) == target:
-                continue
-            # A stale link/file from an older install would shadow the real
-            # target; the directory is app-private and owned by this contract.
+        sh_link = bin_dir / "sh"
+        if not (sh_link.is_symlink() and Path(os.readlink(sh_link)) == Path("/system/bin/sh")):
             with contextlib.suppress(FileNotFoundError):
-                link.unlink()
-            os.symlink(target, link)
+                sh_link.unlink()
+            os.symlink("/system/bin/sh", sh_link)
+
+        launcher = bin_dir / "xkbcomp"
+        script = (
+            "#!/system/bin/sh\n"
+            f"export LD_LIBRARY_PATH={shlex.quote(str(native_dir))}\n"
+            f'exec {shlex.quote(str(xkbcomp))} "$@"\n'
+        )
+        if not launcher.is_file() or launcher.read_text(encoding="utf-8") != script:
+            # Remove a stale symlink first: write_text would follow it and
+            # overwrite libxkbcomp.so itself.
+            with contextlib.suppress(FileNotFoundError):
+                launcher.unlink()
+            launcher.write_text(script, encoding="utf-8")
+            launcher.chmod(0o755)
     return app_root
 
 
@@ -107,17 +119,19 @@ def server_env(
 ) -> dict[str, str]:
     """The environment for ``app_process``.
 
-    ``LD_PRELOAD`` is dropped and ``LD_LIBRARY_PATH`` is replaced with the APK
-    native directory: the server must not inherit proot's payload paths, but
-    xkbcomp's pinned closure lives beside ``libXlorie.so``. ``PREFIX``/``HOME``
-    are the app-private root that :func:`prepare_server_prefix` populates.
+    Both ``LD_LIBRARY_PATH`` and ``LD_PRELOAD`` are dropped: the server must
+    load Android's platform libraries (the APK native directory also contains
+    Termux's libcrypto, which breaks system libsqlite for app_process).
+    xkbcomp gets its pinned closure from the launcher script that
+    :func:`prepare_server_prefix` writes. ``PREFIX``/``HOME`` are the
+    app-private root that launcher lives under.
     """
     app_root = Path(app_root) if app_root is not None else _default_app_root()
     prepare_server_prefix(native_dir, app_root)
 
     env = dict(os.environ if base_env is None else base_env)
     env.pop("LD_PRELOAD", None)
-    env["LD_LIBRARY_PATH"] = str(native_dir)
+    env.pop("LD_LIBRARY_PATH", None)
     env["CLASSPATH"] = str(apk)
     env["TERMUX_X11_NATIVE_LIBRARY_DIR"] = str(native_dir)
     env["TERMUX_X11_HOST_PACKAGE"] = str(host)
