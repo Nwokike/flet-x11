@@ -1,0 +1,58 @@
+name: Display smoke (emulator)
+
+# Manual gate: install the published example APK and prove the Android-side
+# display actually starts (pyjnius packaged, Xlorie app_process, X socket,
+# native :x11 Activity). CI build success alone never proves this.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "flet-x11 release tag holding the example APK"
+        required: true
+        default: "v0.1.1"
+
+permissions:
+  contents: read
+
+env:
+  PYTHONUTF8: "1"
+  GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+jobs:
+  emulator:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        api-level: [34, 36]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+
+      - name: Download the example x86_64 APK
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/apk
+          gh release download "${{ inputs.tag }}" --repo "${{ github.repository }}" \
+            --pattern '*x86_64*.apk' --dir /tmp/apk
+          ls -lh /tmp/apk
+
+      - name: Boot emulator and run the display smoke test
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api-level }}
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          emulator-boot-timeout: 900
+          script: bash .github/scripts/smoke_example.sh /tmp/apk/*.apk
+
+      - name: Upload smoke evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: x11-smoke-api${{ matrix.api-level }}
+          path: ${{ runner.temp }}/x11-smoke
+          if-no-files-found: ignore
