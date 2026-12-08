@@ -48,10 +48,10 @@ Termux:X11 AAR and the xkb/font data inside):
 
 ```toml
 [project]
-dependencies = ["flet==1.1.2", "flet-x11==0.1.2"]
+dependencies = ["flet==1.1.2", "flet-x11==0.1.3"]
 
 [tool.uv.sources]
-flet-x11 = { url = "https://github.com/Nwokike/flet-x11/releases/download/v0.1.2/flet_x11-0.1.2-py3-none-any.whl" }
+flet-x11 = { url = "https://github.com/Nwokike/flet-x11/releases/download/v0.1.3/flet_x11-0.1.3-py3-none-any.whl" }
 
 # The Activity/paths bridge imports jnius lazily. Flet only ships pyjnius in
 # the Android Python runtime when it is declared here.
@@ -62,14 +62,14 @@ dependencies = ["pyjnius==1.9.0"]
 and pass the same wheel to the build's pip step via `PIP_FIND_LINKS`:
 
 ```sh
-curl -L -o wheels/flet_x11-0.1.2-py3-none-any.whl   https://github.com/Nwokike/flet-x11/releases/download/v0.1.2/flet_x11-0.1.2-py3-none-any.whl
+curl -L -o wheels/flet_x11-0.1.3-py3-none-any.whl   https://github.com/Nwokike/flet-x11/releases/download/v0.1.3/flet_x11-0.1.3-py3-none-any.whl
 PIP_FIND_LINKS=wheels uv run flet build apk
 ```
 
 A plain `git` dependency is **not** enough for this extension: the AAR is
 built in CI and never committed, so a source checkout ships without it —
 always install the built wheel. Once PyPI publishing is configured, a normal
-`flet-x11==0.1.2` pin replaces both snippets.
+`flet-x11==0.1.3` pin replaces both snippets.
 
 The extension is Android-only. Importing it on desktop is safe; the Activity
 and server helpers raise `X11UnavailableError` when the Android runtime is

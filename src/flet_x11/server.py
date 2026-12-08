@@ -1,12 +1,4 @@
-"""Start the embedded Xlorie X server as an ``app_process`` child.
-
-Termux:X11's server is normally started by its own app through a tiny loader
-APK. Here the host app *is* the APK: the server's classes and ``libXlorie.so``
-ship inside it, so ``CLASSPATH=<host.apk>`` plus
-``com.termux.x11.CmdEntryPoint`` is enough. The server creates the X Unix
-socket at ``$TMPDIR/.X11-unix/X<N>``; guest processes connect with
-``DISPLAY=:N`` (no xauth, the socket is app-private and local UID based).
-"""
+"""Start Xlorie as an app_process child and wait for its X socket."""
 
 from __future__ import annotations
 
@@ -64,16 +56,8 @@ def _default_app_root() -> Path:
 
 
 def prepare_server_prefix(native_dir: str | Path, app_root: str | Path) -> Path:
-    """Give Xlorie the Termux-prefix layout it invokes by absolute path.
-
-    Xorg runs ``<PREFIX>/bin/sh -c "<PREFIX>/bin/xkbcomp ..."``. ``sh`` is a
-    symlink to the platform shell. ``xkbcomp`` is a tiny launcher: the X server
-    process itself must keep Android's default linker path, because the APK
-    native directory also contains Termux's libcrypto and loading it for
-    app_process breaks the system libsqlite ("cannot locate symbol
-    OpenSSL_add_all_algorithms"). The launcher exports the native directory
-    only for the xkbcomp child, whose closure lives beside libXlorie.so.
-    """
+    """Create the Termux prefix Xorg invokes. app_process keeps Android's
+    linker path; only the xkbcomp launcher gets the native directory."""
     app_root = Path(app_root)
     native_dir = Path(native_dir)
     xkbcomp = native_dir / "libxkbcomp.so"
@@ -117,15 +101,7 @@ def server_env(
     app_root: str | Path | None = None,
     base_env: dict[str, str] | None = None,
 ) -> dict[str, str]:
-    """The environment for ``app_process``.
-
-    Both ``LD_LIBRARY_PATH`` and ``LD_PRELOAD`` are dropped: the server must
-    load Android's platform libraries (the APK native directory also contains
-    Termux's libcrypto, which breaks system libsqlite for app_process).
-    xkbcomp gets its pinned closure from the launcher script that
-    :func:`prepare_server_prefix` writes. ``PREFIX``/``HOME`` are the
-    app-private root that launcher lives under.
-    """
+    """The app_process environment; linker path stays Android's own."""
     app_root = Path(app_root) if app_root is not None else _default_app_root()
     prepare_server_prefix(native_dir, app_root)
 

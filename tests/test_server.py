@@ -71,8 +71,7 @@ def test_server_env_sets_termux_prefix_and_keeps_platform_linker(tmp_path) -> No
     assert env["TMPDIR"] == "/tmp/rootfs"
     assert env["XDG_RUNTIME_DIR"] == str(app_root / "runtime")
     assert env["XKB_CONFIG_ROOT"] == "/tmp/xkb"
-    # app_process must load Android's platform crypto/sqlite, not the Termux
-    # libcrypto that sits in the APK native dir for QEMU/PulseAudio.
+    # app_process must use Android's libcrypto, not the Termux one in native_dir.
     assert "LD_LIBRARY_PATH" not in env
     assert "LD_PRELOAD" not in env
     assert env["PATH"] == f"{app_root}/bin:/system/bin:/system/xbin"

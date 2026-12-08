@@ -22,7 +22,7 @@
     "aidl/com/termux/x11/IRemoteCmdImterface.aidl": "9260181436886513eb58e9a964ac8997a8a4362bae45a169fd32efe62aa4d84b",
     "java/com/termux/x11/CmdEntryPoint.java": "cf7e153b68ca33f285bfaae0f657ab3db0df3c5311cebc0748f0981d9cca95df",
     "java/com/termux/x11/LorieApp.java": "2534c91cc691ac2751f3f553661ab9b8f2033fc40ef2d7c1a72555cabdc396ec",
-    "java/com/termux/x11/LoriePreferences.java": "f80fa6a03fdaaf7c58e411621fba8964033587c0c69c3606140e24e6b81a1087",
+    "java/com/termux/x11/LoriePreferences.java": "bcd0aef4d31ded19d13636d9e8676b45cb60d13343c65d8c4b7fcc076317e668",
     "java/com/termux/x11/LorieView.java": "b54926df04e555e3ae91ada610c66d2bd22fcc384ece025c3e2e2e5854baa2c2",
     "java/com/termux/x11/MainActivity.java": "cea9e178dae28ef5df67e1e066fec24222ee8a26aa6dda76dd63acb3f9af4574",
     "java/com/termux/x11/extrakeys/ExtraKeyButton.java": "1bab1162d5cf522c596417f95e26fefc488c265af4f7e54ed28ee0c2a3a7db5f",
