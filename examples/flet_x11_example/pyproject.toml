@@ -34,6 +34,10 @@ path = "src"
 # armeabi-v7a APK would have no X server inside it at all.
 legacy_packaging = true
 target_arch = ["arm64-v8a", "x86_64"]
+# flet_x11.activity/paths import jnius lazily. Flet only ships pyjnius in the
+# Android Python runtime when it is declared here; without it the example dies
+# with "pyjnius is unavailable" before the X server starts.
+dependencies = ["pyjnius==1.9.0"]
 
 [dependency-groups]
 dev = [

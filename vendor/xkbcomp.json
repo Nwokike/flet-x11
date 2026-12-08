@@ -1,0 +1,212 @@
+{
+  "packages": {
+    "aarch64": {
+      "xorg-xkbcomp": {
+        "file": "pool/main/x/xorg-xkbcomp/xorg-xkbcomp_1.5.0_aarch64.deb",
+        "url": "https://packages.termux.dev/apt/termux-x11/pool/main/x/xorg-xkbcomp/xorg-xkbcomp_1.5.0_aarch64.deb",
+        "sha256": "ee52d69758a8fcebc2d7f0bd1805a300f18a3472d43fc2eb45867463448cb4a9"
+      },
+      "libx11": {
+        "file": "pool/main/libx/libx11/libx11_1.8.14_aarch64.deb",
+        "url": "https://packages.termux.dev/apt/termux-main/pool/main/libx/libx11/libx11_1.8.14_aarch64.deb",
+        "sha256": "c5206ee9cc26a63985d110b57bc24f23c7c97505e6100c4d6a8547a1aeed5532"
+      },
+      "libxcb": {
+        "file": "pool/main/libx/libxcb/libxcb_1.17.0-1_aarch64.deb",
+        "url": "https://packages.termux.dev/apt/termux-main/pool/main/libx/libxcb/libxcb_1.17.0-1_aarch64.deb",
+        "sha256": "191c3642b6a8c754bc75b69b94a81858ecb5f18766dc085aff55559b8087ad34"
+      },
+      "libxau": {
+        "file": "pool/main/libx/libxau/libxau_1.0.12-2_aarch64.deb",
+        "url": "https://packages.termux.dev/apt/termux-main/pool/main/libx/libxau/libxau_1.0.12-2_aarch64.deb",
+        "sha256": "2d86bed61ce89dd8fdb55e565aede10155f2ce3adaccb61d5f1375aec3314083"
+      },
+      "libxdmcp": {
+        "file": "pool/main/libx/libxdmcp/libxdmcp_1.1.5-2_aarch64.deb",
+        "url": "https://packages.termux.dev/apt/termux-main/pool/main/libx/libxdmcp/libxdmcp_1.1.5-2_aarch64.deb",
+        "sha256": "caea0cf5c0028af0840774094b8900ef7afffd8f9bbd7b1abfbe66851f0d6077"
+      },
+      "libxkbfile": {
+        "file": "pool/main/libx/libxkbfile/libxkbfile_1.2.0_aarch64.deb",
+        "url": "https://packages.termux.dev/apt/termux-x11/pool/main/libx/libxkbfile/libxkbfile_1.2.0_aarch64.deb",
+        "sha256": "2456caefcf93f5821f6c7c753eae50ea015864c948e678f3c8e2aec9c3c3dbd5"
+      },
+      "libandroid-support": {
+        "file": "pool/main/liba/libandroid-support/libandroid-support_29-1_aarch64.deb",
+        "url": "https://packages.termux.dev/apt/termux-main/pool/main/liba/libandroid-support/libandroid-support_29-1_aarch64.deb",
+        "sha256": "f2f145d6135ad4843ac9670153be3e3944dc1e6f1736d46d2306c28f2b86f517"
+      }
+    },
+    "x86_64": {
+      "xorg-xkbcomp": {
+        "file": "pool/main/x/xorg-xkbcomp/xorg-xkbcomp_1.5.0_x86_64.deb",
+        "url": "https://packages.termux.dev/apt/termux-x11/pool/main/x/xorg-xkbcomp/xorg-xkbcomp_1.5.0_x86_64.deb",
+        "sha256": "258b913a41cc83a54564ff9748d9faee9e310c11f2323a68048d38bdbcace180"
+      },
+      "libx11": {
+        "file": "pool/main/libx/libx11/libx11_1.8.14_x86_64.deb",
+        "url": "https://packages.termux.dev/apt/termux-main/pool/main/libx/libx11/libx11_1.8.14_x86_64.deb",
+        "sha256": "e155dc1171b12a3f625e8516aa195d3c4ac63b850b079b203029b1b0874d497d"
+      },
+      "libxcb": {
+        "file": "pool/main/libx/libxcb/libxcb_1.17.0-1_x86_64.deb",
+        "url": "https://packages.termux.dev/apt/termux-main/pool/main/libx/libxcb/libxcb_1.17.0-1_x86_64.deb",
+        "sha256": "38da04c89e95026282c1277ca475fe02aca78735e0af48e3aada6b5aed78b894"
+      },
+      "libxau": {
+        "file": "pool/main/libx/libxau/libxau_1.0.12-2_x86_64.deb",
+        "url": "https://packages.termux.dev/apt/termux-main/pool/main/libx/libxau/libxau_1.0.12-2_x86_64.deb",
+        "sha256": "b964143f84f11270ba14baf9a747b9732f5a9b84d2ca0e70ca26ba0364e0ce0b"
+      },
+      "libxdmcp": {
+        "file": "pool/main/libx/libxdmcp/libxdmcp_1.1.5-2_x86_64.deb",
+        "url": "https://packages.termux.dev/apt/termux-main/pool/main/libx/libxdmcp/libxdmcp_1.1.5-2_x86_64.deb",
+        "sha256": "814a80d52fdfd193286f3a2e50215a10f03f6e64579cbdef3886cf499adf896d"
+      },
+      "libxkbfile": {
+        "file": "pool/main/libx/libxkbfile/libxkbfile_1.2.0_x86_64.deb",
+        "url": "https://packages.termux.dev/apt/termux-x11/pool/main/libx/libxkbfile/libxkbfile_1.2.0_x86_64.deb",
+        "sha256": "676c4294e85a2ca9e3f95f74e0791d0b57b4a31f28a536a5801a2d76d30b8252"
+      },
+      "libandroid-support": {
+        "file": "pool/main/liba/libandroid-support/libandroid-support_29-1_x86_64.deb",
+        "url": "https://packages.termux.dev/apt/termux-main/pool/main/liba/libandroid-support/libandroid-support_29-1_x86_64.deb",
+        "sha256": "665900760c05959ec076082a0941f05bd452f301e5a70bdfa7383fd3404d44d5"
+      }
+    }
+  },
+  "libs": {
+    "arm64-v8a": {
+      "libxkbcomp.so": {
+        "sha256": "5bf9f5082ce2afd9868f0b109f3c12bc7524ec08997bf0107ddd7d12693a2095",
+        "size": 176976,
+        "needed": [
+          "libX11.so",
+          "libxkbfile.so",
+          "libc.so"
+        ],
+        "align": 16384
+      },
+      "libX11.so": {
+        "sha256": "a76ae5d7408b2395f1891805554288269e63d0d49281fbb238e8a3d93fa13417",
+        "size": 1188968,
+        "needed": [
+          "libc.so",
+          "libxcb.so",
+          "libandroid-support.so",
+          "libdl.so"
+        ],
+        "align": 16384
+      },
+      "libxcb.so": {
+        "sha256": "854dbc5c87a14957bba3744156b0084e2f94fa4421147b0e539fb2e07dc33ec9",
+        "size": 136584,
+        "needed": [
+          "libXau.so",
+          "libXdmcp.so",
+          "libc.so"
+        ],
+        "align": 16384
+      },
+      "libXau.so": {
+        "sha256": "41764cb8bfd16a861450af62bba60dec88ab6cef4b793ea6a8c2c43f7f3825bc",
+        "size": 9904,
+        "needed": [
+          "libc.so"
+        ],
+        "align": 16384
+      },
+      "libXdmcp.so": {
+        "sha256": "a5d4004013e912c1909dbea39f6a171b853c8b3b086b8c27a4a1ed0072ae0700",
+        "size": 18920,
+        "needed": [
+          "libc.so"
+        ],
+        "align": 16384
+      },
+      "libxkbfile.so": {
+        "sha256": "46bf4d138657eccbfa2126a22068087513350ce1c806a32d361968d645f8acca",
+        "size": 127112,
+        "needed": [
+          "libX11.so",
+          "libc.so"
+        ],
+        "align": 16384
+      },
+      "libandroid-support.so": {
+        "sha256": "87b786bf141496f95c584342253e17b2d9edd4cd378c98d89d63fa1f0aef3178",
+        "size": 20736,
+        "needed": [
+          "libc.so"
+        ],
+        "align": 16384
+      }
+    },
+    "x86_64": {
+      "libxkbcomp.so": {
+        "sha256": "fe63cc7f7fa3415920d3d0a3ae5eefe42a989c3722cdefd4129773a997f96afd",
+        "size": 176976,
+        "needed": [
+          "libX11.so",
+          "libxkbfile.so",
+          "libc.so"
+        ],
+        "align": 16384
+      },
+      "libX11.so": {
+        "sha256": "c8fd3d58d06f156e5fbd2fa1b211af94c8d3d86ded2f15ebdd5bd4f8693a2230",
+        "size": 1182944,
+        "needed": [
+          "libc.so",
+          "libxcb.so",
+          "libandroid-support.so",
+          "libdl.so"
+        ],
+        "align": 16384
+      },
+      "libxcb.so": {
+        "sha256": "876c6ce6449b360012d90493ec623f519f00c86962af0c515230f1b45ccf54de",
+        "size": 146248,
+        "needed": [
+          "libXau.so",
+          "libXdmcp.so",
+          "libc.so"
+        ],
+        "align": 16384
+      },
+      "libXau.so": {
+        "sha256": "3b8966c85a01027d3926cbf162d98ddef200ff1768b599fa052f65cdc81bce18",
+        "size": 9776,
+        "needed": [
+          "libc.so"
+        ],
+        "align": 16384
+      },
+      "libXdmcp.so": {
+        "sha256": "4cd320f3fc70ba53ce65a700ef88db7484d74d63d491e53fe4b8d9279e88ef19",
+        "size": 18504,
+        "needed": [
+          "libc.so"
+        ],
+        "align": 16384
+      },
+      "libxkbfile.so": {
+        "sha256": "fadb0567f3da70c9e8d9d2e6c3bae8b2499a261b9debb5041216f1a4b60fa3ec",
+        "size": 127576,
+        "needed": [
+          "libX11.so",
+          "libc.so"
+        ],
+        "align": 16384
+      },
+      "libandroid-support.so": {
+        "sha256": "bf14af3e4f1b40286f7eedf559ce2c36ef6ba5de3c8e3298cdf62959964a1dd9",
+        "size": 20640,
+        "needed": [
+          "libc.so"
+        ],
+        "align": 16384
+      }
+    }
+  }
+}

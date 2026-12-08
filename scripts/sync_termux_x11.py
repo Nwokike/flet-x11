@@ -37,6 +37,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 VENDOR = ROOT / "vendor"
 UPSTREAM_JSON = VENDOR / "UPSTREAM.json"
+XKB_MANIFEST = VENDOR / "xkbcomp.json"
 PATCH = VENDOR / "ADAPTATIONS.patch"
 AAR_MAIN = ROOT / "aar" / "lorie" / "src" / "main"
 SOURCE_DIRS = ("java", "aidl", "res")
@@ -132,8 +133,28 @@ def _check_hashes(pin: dict) -> None:
             failures.append(f"missing native library {path}")
         elif _sha(path.read_bytes()) != expected:
             failures.append(f"native hash mismatch: {path}")
+    _check_xkbcomp(failures)
     if failures:
         raise SystemExit("vendored tree does not match UPSTREAM.json:\n  " + "\n  ".join(failures))
+
+
+def _check_xkbcomp(failures: list[str]) -> None:
+    """Verify the xkbcomp closure shipped beside libXlorie.so.
+
+    Xorg invokes ``PREFIX/bin/xkbcomp`` at startup; the binary and its X11
+    closure are extracted from hash-pinned Termux debs into the AAR jniLibs.
+    """
+    if not XKB_MANIFEST.is_file():
+        failures.append(f"missing {XKB_MANIFEST.relative_to(ROOT)}")
+        return
+    manifest = json.loads(XKB_MANIFEST.read_text(encoding="utf-8"))
+    for jni, libs in manifest.get("libs", {}).items():
+        for name, meta in libs.items():
+            path = AAR_MAIN / "jniLibs" / jni / name
+            if not path.is_file():
+                failures.append(f"missing xkbcomp library {path.relative_to(AAR_MAIN)}")
+            elif _sha(path.read_bytes()) != meta.get("sha256"):
+                failures.append(f"xkbcomp hash mismatch: {path.relative_to(AAR_MAIN)}")
 
 
 def _check_against_upstream(pin: dict, upstream: Path) -> None:

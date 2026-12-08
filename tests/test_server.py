@@ -42,13 +42,20 @@ def test_server_argv_rejects_bad_input() -> None:
         server_argv(100, "t", host="pkg")
 
 
-def test_server_env_sets_contract_and_drops_linker_env() -> None:
+def test_server_env_sets_termux_prefix_and_app_linker_path(tmp_path) -> None:
+    native = tmp_path / "native"
+    native.mkdir()
+    (native / "libxkbcomp.so").write_bytes(b"x")
+    app_root = tmp_path / "app"
+    app_root.mkdir()
+
     env = server_env(
         apk="/data/app/base.apk",
-        native_dir="/data/app/lib/arm64",
+        native_dir=str(native),
         host="ng.kiri.prootdistro",
         tmpdir="/tmp/rootfs",
         xkb_root="/tmp/xkb",
+        app_root=app_root,
         base_env={
             "PATH": "/system/bin",
             "LD_LIBRARY_PATH": "/bad",
@@ -56,13 +63,31 @@ def test_server_env_sets_contract_and_drops_linker_env() -> None:
         },
     )
     assert env["CLASSPATH"] == "/data/app/base.apk"
-    assert env["TERMUX_X11_NATIVE_LIBRARY_DIR"] == "/data/app/lib/arm64"
+    assert env["TERMUX_X11_NATIVE_LIBRARY_DIR"] == str(native)
     assert env["TERMUX_X11_HOST_PACKAGE"] == "ng.kiri.prootdistro"
+    assert env["PREFIX"] == str(app_root)
+    assert env["HOME"] == str(app_root)
     assert env["TMPDIR"] == "/tmp/rootfs"
+    assert env["XDG_RUNTIME_DIR"] == str(app_root / "runtime")
     assert env["XKB_CONFIG_ROOT"] == "/tmp/xkb"
-    assert "LD_LIBRARY_PATH" not in env
+    assert env["LD_LIBRARY_PATH"] == str(native)
     assert "LD_PRELOAD" not in env
-    assert env["PATH"] == "/system/bin"
+    assert env["PATH"] == f"{app_root}/bin:/system/bin:/system/xbin"
+    assert (app_root / "bin" / "sh").is_symlink()
+    assert (app_root / "bin" / "xkbcomp").is_symlink()
+    assert (app_root / "bin" / "xkbcomp").resolve() == (native / "libxkbcomp.so").resolve()
+
+
+def test_server_env_requires_xkbcomp(tmp_path) -> None:
+    with pytest.raises(X11ServerError, match="xkbcomp"):
+        server_env(
+            apk="/data/app/base.apk",
+            native_dir=str(tmp_path / "native"),
+            host="pkg",
+            tmpdir=tmp_path / "rootfs",
+            xkb_root=tmp_path / "xkb",
+            app_root=tmp_path / "app",
+        )
 
 
 def test_socket_and_lock_paths(tmp_path) -> None:

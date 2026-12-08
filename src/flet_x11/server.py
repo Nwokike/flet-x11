@@ -14,6 +14,7 @@ import contextlib
 import os
 import signal
 import subprocess
+import threading
 import time
 from collections.abc import Sequence
 from pathlib import Path
@@ -22,6 +23,7 @@ APP_PROCESS = "/system/bin/app_process"
 MAIN_CLASS = "com.termux.x11.CmdEntryPoint"
 DEFAULT_SOCKET_TIMEOUT = 20.0
 DEFAULT_POLL_INTERVAL = 0.25
+_PREFIX_LOCK = threading.Lock()
 
 
 class X11ServerError(RuntimeError):
@@ -53,6 +55,46 @@ def clean_display_files(tmpdir: str | Path, display: int) -> None:
             pass
 
 
+def _default_app_root() -> Path:
+    """The host app's private root (``<files>/..``), resolved lazily."""
+    from .paths import files_dir
+
+    return files_dir().parent
+
+
+def prepare_server_prefix(native_dir: str | Path, app_root: str | Path) -> Path:
+    """Give Xlorie the Termux-prefix layout it invokes by absolute path.
+
+    Xorg runs ``<PREFIX>/bin/sh -c "<PREFIX>/bin/xkbcomp ..."``. Android only
+    executes code from the APK native directory, so both names are symlinks:
+    ``sh`` to the platform shell and ``xkbcomp`` to the pinned
+    ``libxkbcomp.so`` that ships next to ``libXlorie.so``. This is the same
+    host contract the official Termux:X11 app gets from its Termux prefix, not
+    a custom X server.
+    """
+    app_root = Path(app_root)
+    native_dir = Path(native_dir)
+    xkbcomp = native_dir / "libxkbcomp.so"
+    if not xkbcomp.is_file():
+        raise X11ServerError(
+            f"{xkbcomp} is missing; the flet-x11 wheel must ship the xkbcomp "
+            "closure next to libXlorie.so"
+        )
+    bin_dir = app_root / "bin"
+    with _PREFIX_LOCK:
+        bin_dir.mkdir(parents=True, exist_ok=True)
+        for name, target in (("sh", Path("/system/bin/sh")), ("xkbcomp", xkbcomp)):
+            link = bin_dir / name
+            if link.is_symlink() and Path(os.readlink(link)) == target:
+                continue
+            # A stale link/file from an older install would shadow the real
+            # target; the directory is app-private and owned by this contract.
+            with contextlib.suppress(FileNotFoundError):
+                link.unlink()
+            os.symlink(target, link)
+    return app_root
+
+
 def server_env(
     *,
     apk: str,
@@ -60,21 +102,32 @@ def server_env(
     host: str,
     tmpdir: str | Path,
     xkb_root: str | Path,
+    app_root: str | Path | None = None,
     base_env: dict[str, str] | None = None,
 ) -> dict[str, str]:
     """The environment for ``app_process``.
 
-    ``LD_LIBRARY_PATH``/``LD_PRELOAD`` are dropped: the server loads Android
-    system libraries and must not inherit proot's payload paths. ``CLASSPATH``
-    is the host APK so ``CmdEntryPoint`` resolves from the app's dex.
+    ``LD_PRELOAD`` is dropped and ``LD_LIBRARY_PATH`` is replaced with the APK
+    native directory: the server must not inherit proot's payload paths, but
+    xkbcomp's pinned closure lives beside ``libXlorie.so``. ``PREFIX``/``HOME``
+    are the app-private root that :func:`prepare_server_prefix` populates.
     """
+    app_root = Path(app_root) if app_root is not None else _default_app_root()
+    prepare_server_prefix(native_dir, app_root)
+
     env = dict(os.environ if base_env is None else base_env)
-    env.pop("LD_LIBRARY_PATH", None)
     env.pop("LD_PRELOAD", None)
+    env["LD_LIBRARY_PATH"] = str(native_dir)
     env["CLASSPATH"] = str(apk)
     env["TERMUX_X11_NATIVE_LIBRARY_DIR"] = str(native_dir)
     env["TERMUX_X11_HOST_PACKAGE"] = str(host)
+    runtime_dir = app_root / "runtime"
+    runtime_dir.mkdir(mode=0o700, exist_ok=True)
+    env["PREFIX"] = str(app_root)
+    env["HOME"] = str(app_root)
+    env["PATH"] = f"{app_root / 'bin'}:/system/bin:/system/xbin"
     env["TMPDIR"] = str(tmpdir)
+    env["XDG_RUNTIME_DIR"] = str(runtime_dir)
     env["XKB_CONFIG_ROOT"] = str(xkb_root)
     return env
 

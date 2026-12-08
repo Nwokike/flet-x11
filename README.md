@@ -48,23 +48,28 @@ Termux:X11 AAR and the xkb/font data inside):
 
 ```toml
 [project]
-dependencies = ["flet==1.1.2", "flet-x11==0.1.0"]
+dependencies = ["flet==1.1.2", "flet-x11==0.1.1"]
 
 [tool.uv.sources]
-flet-x11 = { url = "https://github.com/Nwokike/flet-x11/releases/download/v0.1.0/flet_x11-0.1.0-py3-none-any.whl" }
+flet-x11 = { url = "https://github.com/Nwokike/flet-x11/releases/download/v0.1.1/flet_x11-0.1.1-py3-none-any.whl" }
+
+# The Activity/paths bridge imports jnius lazily. Flet only ships pyjnius in
+# the Android Python runtime when it is declared here.
+[tool.flet.android]
+dependencies = ["pyjnius==1.9.0"]
 ```
 
 and pass the same wheel to the build's pip step via `PIP_FIND_LINKS`:
 
 ```sh
-curl -L -o wheels/flet_x11-0.1.0-py3-none-any.whl   https://github.com/Nwokike/flet-x11/releases/download/v0.1.0/flet_x11-0.1.0-py3-none-any.whl
+curl -L -o wheels/flet_x11-0.1.1-py3-none-any.whl   https://github.com/Nwokike/flet-x11/releases/download/v0.1.1/flet_x11-0.1.1-py3-none-any.whl
 PIP_FIND_LINKS=wheels uv run flet build apk
 ```
 
 A plain `git` dependency is **not** enough for this extension: the AAR is
 built in CI and never committed, so a source checkout ships without it —
 always install the built wheel. Once PyPI publishing is configured, a normal
-`flet-x11==0.1.0` pin replaces both snippets.
+`flet-x11==0.1.1` pin replaces both snippets.
 
 The extension is Android-only. Importing it on desktop is safe; the Activity
 and server helpers raise `X11UnavailableError` when the Android runtime is
@@ -129,6 +134,10 @@ All builds run in GitHub Actions; nothing is built locally.
 - `scripts/sync_termux_x11.py` proves the vendored tree is exactly the pinned
   upstream commit plus `vendor/ADAPTATIONS.patch`, and that the `.so` files match
   the APK. CI runs `--check --upstream <checkout> --apk <apk>`.
+- `aar/lorie/src/main/jniLibs` also ships Xorg's `libxkbcomp.so` and its pinned
+  X11 closure. The X server invokes `PREFIX/bin/xkbcomp` at startup; the host
+  creates that link next to `PREFIX/bin/sh` (see `server_env`). The package
+  pins and output hashes are in `vendor/xkbcomp.json`; `--check` verifies them.
 - `scripts/stage_x11_data.py` stages the pinned `xkeyboard-config`, Latin bitmap
   fonts and the three DejaVu TTF faces into `src/flet_x11/data`, so a bare
   container has readable text.
@@ -146,7 +155,8 @@ before `uv build`.
 
 1. Bump `vendor/UPSTREAM.json` (commit, APK URL/sha256) and `aar/lorie/build.gradle` (`VERSION_NAME`, `COMMIT`).
 2. Run `python scripts/sync_termux_x11.py --refresh` (downloads the pinned source/APK, reapplies the patch, verifies and updates the hashes).
-3. Review the adaptation diff, commit, tag; CI rebuilds the AAR/wheel/APK.
+3. If the xkbcomp pins rotate, re-extract the closure into `jniLibs` and update `vendor/xkbcomp.json`; `--check` verifies the output hashes.
+4. Review the adaptation diff, commit, tag; CI rebuilds the AAR/wheel/APK.
 
 The adaptation is intentionally small (manifest, `LorieApp` ContextWrapper,
 `MainActivity` lifecycle marker, `CmdEntryPoint` native-dir/host-package env).

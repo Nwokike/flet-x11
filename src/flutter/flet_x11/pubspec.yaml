@@ -1,6 +1,6 @@
 name: flet_x11
 description: Embedded Termux:X11 (Xlorie) native display for Flet Android apps.
-version: 0.1.0
+version: 0.1.1
 publish_to: none
 
 environment:

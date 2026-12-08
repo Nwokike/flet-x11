@@ -1,6 +1,6 @@
 [project]
 name = "flet-x11"
-version = "0.1.0"
+version = "0.1.1"
 description = "Embedded Termux:X11 (Xlorie) native display for Flet Android apps."
 readme = "README.md"
 authors = [
