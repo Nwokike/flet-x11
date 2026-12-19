@@ -302,6 +302,7 @@ public class MainActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
 
         app = LorieApp.get(this);
+        LorieApp.reloadFromDisk(this);
 
         String parsedTag = relaunchAsTaggedIfNeeded(getIntent(), true);
         if (parsedTag == null) {
@@ -869,6 +870,7 @@ public class MainActivity extends AppCompatActivity {
         if (redirected)
             return;
 
+        LorieApp.reloadFromDisk(this);
         app.onActivityResumed(this);
 
         orientationListener.enable();

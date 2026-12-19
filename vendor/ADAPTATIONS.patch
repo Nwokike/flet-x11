@@ -83,7 +83,7 @@
              </intent-filter>
          </activity>
 -	    <meta-data android:name="android.allow_multiple_resumed_activities" android:value="true" />
- 
+-
 -        <service android:name=".utils.KeyInterceptor"
 -            android:exported="true"
 -            android:label="Termux:X11 KeyInterceptor"
@@ -91,13 +91,13 @@
 -            <intent-filter>
 -                <action android:name="android.accessibilityservice.AccessibilityService" />
 -            </intent-filter>
-+        <meta-data android:name="android.allow_multiple_resumed_activities" android:value="true" />
  
 -            <meta-data
 -                android:name="android.accessibilityservice"
 -                android:resource="@xml/accessibility_service_config" />
 -        </service>
--
++        <meta-data android:name="android.allow_multiple_resumed_activities" android:value="true" />
+ 
 -        <receiver android:name=".LoriePreferences$Receiver" android:exported="true" tools:ignore="ExportedReceiver" android:enabled="true">
 +        <receiver
 +            android:process=":x11"
@@ -197,11 +197,32 @@
  import android.os.Bundle;
  import android.os.Build.VERSION_CODES;
  import android.os.IBinder;
-@@ -32,7 +31,21 @@
+@@ -21,6 +20,7 @@
+ import android.preference.PreferenceManager;
+ import android.service.notification.StatusBarNotification;
+ import android.util.Log;
++import android.util.Xml;
+ import android.view.Display;
+ import android.view.WindowManager;
+ 
+@@ -28,11 +28,35 @@
+ 
+ import com.termux.x11.input.TouchInputHandler;
+ 
++import org.xmlpull.v1.XmlPullParser;
++import org.xmlpull.v1.XmlPullParserException;
++
++import java.io.BufferedInputStream;
++import java.io.File;
++import java.io.FileInputStream;
++import java.io.IOException;
++import java.io.InputStream;
+ import java.lang.ref.WeakReference;
  import java.util.HashMap;
  import java.util.Map;
- 
--public class LorieApp extends Application {
++import java.util.Objects;
++import java.util.Set;
++
 +public class LorieApp extends ContextWrapper {
 +    private static LorieApp instance;
 +
@@ -216,11 +237,12 @@
 +    }
 +
 +    private LorieApp(Context context) { super(context); }
-+
+ 
+-public class LorieApp extends Application {
      public static final int NOTIFICATION_ID = 7892;
  
      public final Prefs builtInPrefs = new Prefs();
-@@ -47,20 +60,11 @@
+@@ -47,20 +71,11 @@
              activity.onPreferencesChanged(key);
      };
  
@@ -244,7 +266,7 @@
  
          builtInPrefs.attach(prefsCtx, PreferenceManager.getDefaultSharedPreferences(prefsCtx));
          secondaryPrefs.attach(prefsCtx, prefsCtx.getSharedPreferences("secondary", Context.MODE_PRIVATE));
-@@ -82,7 +86,7 @@
+@@ -82,7 +97,7 @@
  
          // The parts of the notification that don't depend on preferences, built once and reused as a template.
          baseNotification = new NotificationCompat.Builder(this, channelId)
@@ -253,7 +275,123 @@
                  .setSmallIcon(R.drawable.ic_x11_icon)
                  .setContentText(getResources().getText(R.string.lorie_notification_content_text))
                  .setOngoing(true)
-@@ -157,7 +161,7 @@
+@@ -101,6 +116,115 @@
+                 ? secondaryPrefs : builtInPrefs;
+     }
+ 
++    /** Re-reads the preference files into this process's SharedPreferences.
++     *  The host app edits the files directly and Android caches SharedPreferences
++     *  per process, so a long-lived :x11 process would otherwise keep stale values.
++     *  Returns true when any value changed. */
++    public static boolean reloadFromDisk(Context context) {
++        LorieApp app = get(context);
++        File sharedPrefs = new File(context.getDataDir(), "shared_prefs");
++        boolean changed = reloadFile(sharedPrefs, app.builtInPrefs.get(), context.getPackageName() + "_preferences");
++        changed |= reloadFile(sharedPrefs, app.secondaryPrefs.get(), "secondary");
++        return changed;
++    }
++
++    private static boolean reloadFile(File sharedPrefs, SharedPreferences prefs, String name) {
++        File file = new File(sharedPrefs, name + ".xml");
++        if (!file.isFile())
++            return false;
++        Map<String, Object> onDisk;
++        try {
++            onDisk = readPreferencesXml(file);
++        } catch (Exception e) {
++            Log.w("LorieApp", "could not read " + file, e);
++            return false;
++        }
++        Map<String, ?> current = prefs.getAll();
++        SharedPreferences.Editor editor = null;
++        for (Map.Entry<String, Object> entry : onDisk.entrySet()) {
++            String key = entry.getKey();
++            Object value = entry.getValue();
++            if (Objects.equals(current.get(key), value))
++                continue;
++            if (editor == null)
++                editor = prefs.edit();
++            if (value instanceof Boolean)
++                editor.putBoolean(key, (Boolean) value);
++            else if (value instanceof Integer)
++                editor.putInt(key, (Integer) value);
++            else if (value instanceof Long)
++                editor.putLong(key, (Long) value);
++            else if (value instanceof Float)
++                editor.putFloat(key, (Float) value);
++            else if (value instanceof String)
++                editor.putString(key, (String) value);
++            else if (value instanceof Set) {
++                @SuppressWarnings("unchecked")
++                Set<String> strings = (Set<String>) value;
++                editor.putStringSet(key, strings);
++            }
++        }
++        if (editor == null)
++            return false;
++        editor.commit();
++        return true;
++    }
++
++    /** Same element types and Java types as the platform's SharedPreferences file format. */
++    private static Map<String, Object> readPreferencesXml(File file)
++            throws IOException, XmlPullParserException {
++        Map<String, Object> result = new HashMap<>();
++        try (InputStream in = new BufferedInputStream(new FileInputStream(file))) {
++            XmlPullParser parser = Xml.newPullParser();
++            parser.setInput(in, "UTF-8");
++            for (int event = parser.getEventType(); event != XmlPullParser.END_DOCUMENT; event = parser.next()) {
++                if (event != XmlPullParser.START_TAG)
++                    continue;
++                String name = parser.getAttributeValue(null, "name");
++                if (name == null)
++                    continue;
++                switch (parser.getName()) {
++                    case "int":
++                        result.put(name, Integer.parseInt(parser.getAttributeValue(null, "value")));
++                        break;
++                    case "long":
++                        result.put(name, Long.parseLong(parser.getAttributeValue(null, "value")));
++                        break;
++                    case "float":
++                        result.put(name, Float.parseFloat(parser.getAttributeValue(null, "value")));
++                        break;
++                    case "boolean":
++                        result.put(name, Boolean.parseBoolean(parser.getAttributeValue(null, "value")));
++                        break;
++                    case "string":
++                        result.put(name, parser.nextText());
++                        break;
++                    case "set":
++                        result.put(name, readStringSet(parser));
++                        break;
++                    default:
++                        break;
++                }
++            }
++        }
++        return result;
++    }
++
++    private static Set<String> readStringSet(XmlPullParser parser)
++            throws IOException, XmlPullParserException {
++        Set<String> values = new java.util.LinkedHashSet<>();
++        while (true) {
++            int event = parser.next();
++            if (event == XmlPullParser.END_DOCUMENT)
++                break;
++            if (event == XmlPullParser.END_TAG && "set".equals(parser.getName()))
++                break;
++            if (event == XmlPullParser.START_TAG && "string".equals(parser.getName()))
++                values.add(parser.nextText());
++        }
++        return values;
++    }
++
+     public void onActivityResumed(MainActivity activity) {
+         notificationManager.notify(NOTIFICATION_ID, buildNotification(activity));
+     }
+@@ -157,7 +281,7 @@
                          binder.linkToDeath(() -> {
                              IBinder deadBinder = binderRef.get();
                              if (deadBinder != null)
@@ -262,7 +400,7 @@
                          }, 0);
                      }
                  } catch (RemoteException ignored) {}
-@@ -206,7 +210,7 @@
+@@ -206,7 +330,7 @@
      public static class Receiver extends BroadcastReceiver {
          @Override
          public void onReceive(Context context, Intent intent) {
@@ -273,16 +411,39 @@
  }
 --- a/java/com/termux/x11/LoriePreferences.java
 +++ b/java/com/termux/x11/LoriePreferences.java
-@@ -125,7 +125,7 @@
+@@ -27,6 +27,10 @@
+ import androidx.annotation.NonNull;
+ import androidx.core.app.ActivityCompat;
+ import androidx.core.content.ContextCompat;
++import androidx.core.graphics.Insets;
++import androidx.core.view.ViewCompat;
++import androidx.core.view.WindowCompat;
++import androidx.core.view.WindowInsetsCompat;
+ import androidx.preference.ListPreference;
+ import androidx.preference.Preference;
+ 
+@@ -125,8 +129,19 @@
  
      @Override
      protected void onCreate(Bundle savedInstanceState) {
 -        prefs = ((LorieApp) getApplication()).getPrefs(this);
 +        prefs = LorieApp.get(this).getPrefs(this);
          super.onCreate(savedInstanceState);
++        // The host app is edge-to-edge (target SDK 35+): keep the ActionBar and
++        // the preference list inside the status/navigation bars and any cutout.
++        WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
++        View decor = getWindow().getDecorView();
++        ViewCompat.setOnApplyWindowInsetsListener(decor, (view, insets) -> {
++            Insets bars = insets.getInsets(
++                    WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());
++            view.setPadding(bars.left, bars.top, bars.right, bars.bottom);
++            return WindowInsetsCompat.CONSUMED;
++        });
++        ViewCompat.requestApplyInsets(decor);
          getSupportFragmentManager().beginTransaction().replace(android.R.id.content, new LoriePreferenceFragment(null)).commit();
  
-@@ -583,7 +583,7 @@
+         ActionBar actionBar = getSupportActionBar();
+@@ -583,7 +598,7 @@
              try {
                  if (intent != null && intent.getExtras() != null) {
                      MainActivity activity = MainActivity.getFocusedOrAnyInstance();
@@ -291,7 +452,7 @@
                      if (intent.getStringExtra("list") != null) {
                          String result = "";
                          for (PrefsProto.Preference pref : p.keys.values()) {
-@@ -639,7 +639,7 @@
+@@ -639,7 +654,7 @@
                                      sendResponse(remote, 1, 1, "Permission denied.\n" +
                                              "Android requires WRITE_SECURE_SETTINGS permission to change `enableAccessibilityServiceAutomatically` setting.\n" +
                                              "Please, launch this command using ADB:\n" +
@@ -300,7 +461,7 @@
                                      return;
                                  }
  
-@@ -652,7 +652,7 @@
+@@ -652,7 +667,7 @@
                              }
                              case "storeSecondaryDisplayPreferencesSeparately": {
                                  // Always canonical, regardless of which display targetCtx resolved to.
@@ -309,7 +470,7 @@
                                          .putBoolean(key, "true".contentEquals(newValue)).commit();
                                  break;
                              }
-@@ -746,7 +746,9 @@
+@@ -746,7 +761,9 @@
  
              in.detachFd();
              bundle.putBinder(null, iface);
@@ -320,7 +481,7 @@
              i.putExtra(null, bundle);
              if (getuid() == 0 || getuid() == 2000)
                  i.setFlags(0x00400000 /* FLAG_RECEIVER_FROM_SHELL */);
-@@ -832,14 +834,14 @@
+@@ -832,14 +849,14 @@
              public boolean get() {
                  checkAttached();
                  if (isSharedAcrossDisplays(key))
@@ -337,7 +498,7 @@
                  preferences.edit().putBoolean(key, v).commit();
              }
          }
-@@ -949,14 +951,14 @@
+@@ -949,14 +966,14 @@
          @Override public void putBoolean(String k, boolean v) {
              checkAttached();
              if (isSharedAcrossDisplays(k))
@@ -356,16 +517,17 @@
          @Override public void putString(String k, @Nullable String v) { get().edit().putString(k, v).commit(); }
 --- a/java/com/termux/x11/MainActivity.java
 +++ b/java/com/termux/x11/MainActivity.java
-@@ -301,7 +301,7 @@
+@@ -301,7 +301,8 @@
      protected void onCreate(Bundle savedInstanceState) {
          super.onCreate(savedInstanceState);
  
 -        app = (LorieApp) getApplication();
 +        app = LorieApp.get(this);
++        LorieApp.reloadFromDisk(this);
  
          String parsedTag = relaunchAsTaggedIfNeeded(getIntent(), true);
          if (parsedTag == null) {
-@@ -426,6 +426,21 @@
+@@ -426,6 +427,21 @@
          if (mInputHandler != null)
              mInputHandler.onDestroy();
          instances.values().removeIf(ref -> ref.get() == this);
@@ -386,35 +548,12 @@
 +        }
          super.onDestroy();
      }
-
---- a/java/com/termux/x11/LoriePreferences.java
-+++ b/java/com/termux/x11/LoriePreferences.java
-@@ -27,6 +27,10 @@
- import androidx.annotation.NonNull;
- import androidx.core.app.ActivityCompat;
- import androidx.core.content.ContextCompat;
-+import androidx.core.graphics.Insets;
-+import androidx.core.view.ViewCompat;
-+import androidx.core.view.WindowCompat;
-+import androidx.core.view.WindowInsetsCompat;
- import androidx.preference.ListPreference;
- import androidx.preference.Preference;
  
-@@ -127,6 +131,17 @@
-     protected void onCreate(Bundle savedInstanceState) {
-         prefs = LorieApp.get(this).getPrefs(this);
-         super.onCreate(savedInstanceState);
-+        // The host app is edge-to-edge (target SDK 35+): keep the ActionBar and
-+        // the preference list inside the status/navigation bars and any cutout.
-+        WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
-+        View decor = getWindow().getDecorView();
-+        ViewCompat.setOnApplyWindowInsetsListener(decor, (view, insets) -> {
-+            Insets bars = insets.getInsets(
-+                    WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());
-+            view.setPadding(bars.left, bars.top, bars.right, bars.bottom);
-+            return WindowInsetsCompat.CONSUMED;
-+        });
-+        ViewCompat.requestApplyInsets(decor);
-         getSupportFragmentManager().beginTransaction().replace(android.R.id.content, new LoriePreferenceFragment(null)).commit();
+@@ -854,6 +870,7 @@
+         if (redirected)
+             return;
  
-         ActionBar actionBar = getSupportActionBar();
++        LorieApp.reloadFromDisk(this);
+         app.onActivityResumed(this);
+ 
+         orientationListener.enable();

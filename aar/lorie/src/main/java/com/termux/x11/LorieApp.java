@@ -20,6 +20,7 @@ import android.os.RemoteException;
 import android.preference.PreferenceManager;
 import android.service.notification.StatusBarNotification;
 import android.util.Log;
+import android.util.Xml;
 import android.view.Display;
 import android.view.WindowManager;
 
@@ -27,9 +28,19 @@ import androidx.core.app.NotificationCompat;
 
 import com.termux.x11.input.TouchInputHandler;
 
+import org.xmlpull.v1.XmlPullParser;
+import org.xmlpull.v1.XmlPullParserException;
+
+import java.io.BufferedInputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.IOException;
+import java.io.InputStream;
 import java.lang.ref.WeakReference;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 
 public class LorieApp extends ContextWrapper {
     private static LorieApp instance;
@@ -103,6 +114,115 @@ public class LorieApp extends ContextWrapper {
                 .getDefaultDisplay().getDisplayId() != Display.DEFAULT_DISPLAY;
         return (isSecondaryDisplay && builtInPrefs.storeSecondaryDisplayPreferencesSeparately.get())
                 ? secondaryPrefs : builtInPrefs;
+    }
+
+    /** Re-reads the preference files into this process's SharedPreferences.
+     *  The host app edits the files directly and Android caches SharedPreferences
+     *  per process, so a long-lived :x11 process would otherwise keep stale values.
+     *  Returns true when any value changed. */
+    public static boolean reloadFromDisk(Context context) {
+        LorieApp app = get(context);
+        File sharedPrefs = new File(context.getDataDir(), "shared_prefs");
+        boolean changed = reloadFile(sharedPrefs, app.builtInPrefs.get(), context.getPackageName() + "_preferences");
+        changed |= reloadFile(sharedPrefs, app.secondaryPrefs.get(), "secondary");
+        return changed;
+    }
+
+    private static boolean reloadFile(File sharedPrefs, SharedPreferences prefs, String name) {
+        File file = new File(sharedPrefs, name + ".xml");
+        if (!file.isFile())
+            return false;
+        Map<String, Object> onDisk;
+        try {
+            onDisk = readPreferencesXml(file);
+        } catch (Exception e) {
+            Log.w("LorieApp", "could not read " + file, e);
+            return false;
+        }
+        Map<String, ?> current = prefs.getAll();
+        SharedPreferences.Editor editor = null;
+        for (Map.Entry<String, Object> entry : onDisk.entrySet()) {
+            String key = entry.getKey();
+            Object value = entry.getValue();
+            if (Objects.equals(current.get(key), value))
+                continue;
+            if (editor == null)
+                editor = prefs.edit();
+            if (value instanceof Boolean)
+                editor.putBoolean(key, (Boolean) value);
+            else if (value instanceof Integer)
+                editor.putInt(key, (Integer) value);
+            else if (value instanceof Long)
+                editor.putLong(key, (Long) value);
+            else if (value instanceof Float)
+                editor.putFloat(key, (Float) value);
+            else if (value instanceof String)
+                editor.putString(key, (String) value);
+            else if (value instanceof Set) {
+                @SuppressWarnings("unchecked")
+                Set<String> strings = (Set<String>) value;
+                editor.putStringSet(key, strings);
+            }
+        }
+        if (editor == null)
+            return false;
+        editor.commit();
+        return true;
+    }
+
+    /** Same element types and Java types as the platform's SharedPreferences file format. */
+    private static Map<String, Object> readPreferencesXml(File file)
+            throws IOException, XmlPullParserException {
+        Map<String, Object> result = new HashMap<>();
+        try (InputStream in = new BufferedInputStream(new FileInputStream(file))) {
+            XmlPullParser parser = Xml.newPullParser();
+            parser.setInput(in, "UTF-8");
+            for (int event = parser.getEventType(); event != XmlPullParser.END_DOCUMENT; event = parser.next()) {
+                if (event != XmlPullParser.START_TAG)
+                    continue;
+                String name = parser.getAttributeValue(null, "name");
+                if (name == null)
+                    continue;
+                switch (parser.getName()) {
+                    case "int":
+                        result.put(name, Integer.parseInt(parser.getAttributeValue(null, "value")));
+                        break;
+                    case "long":
+                        result.put(name, Long.parseLong(parser.getAttributeValue(null, "value")));
+                        break;
+                    case "float":
+                        result.put(name, Float.parseFloat(parser.getAttributeValue(null, "value")));
+                        break;
+                    case "boolean":
+                        result.put(name, Boolean.parseBoolean(parser.getAttributeValue(null, "value")));
+                        break;
+                    case "string":
+                        result.put(name, parser.nextText());
+                        break;
+                    case "set":
+                        result.put(name, readStringSet(parser));
+                        break;
+                    default:
+                        break;
+                }
+            }
+        }
+        return result;
+    }
+
+    private static Set<String> readStringSet(XmlPullParser parser)
+            throws IOException, XmlPullParserException {
+        Set<String> values = new java.util.LinkedHashSet<>();
+        while (true) {
+            int event = parser.next();
+            if (event == XmlPullParser.END_DOCUMENT)
+                break;
+            if (event == XmlPullParser.END_TAG && "set".equals(parser.getName()))
+                break;
+            if (event == XmlPullParser.START_TAG && "string".equals(parser.getName()))
+                values.add(parser.nextText());
+        }
+        return values;
     }
 
     public void onActivityResumed(MainActivity activity) {
